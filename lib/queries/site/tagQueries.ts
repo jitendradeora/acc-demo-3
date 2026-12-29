@@ -1,0 +1,46 @@
+import { gql } from "@apollo/client";
+
+/**
+ * Get tag information along with posts
+ */
+export const GET_POSTS_BY_TAG_SLUG = gql`
+  query GetPostsByTagSlug($id: ID!, $first: Int = 12, $after: String) {
+    tag(id: $id, idType: SLUG) {
+      name
+      slug
+      description
+      count
+      seoOptions {
+        seoTitle
+        metaDescription
+        focusKeyword
+        canonicalUrl
+      }
+
+      posts(first: $first, after: $after) {
+        pageInfo {
+          hasNextPage
+          endCursor
+        }
+        nodes {
+          databaseId
+          title
+          date
+          excerpt
+          categories {
+            nodes {
+              name
+              slug
+            }
+          }
+          featuredImage {
+            node {
+              altText
+              sourceUrl
+            }
+          }
+        }
+      }
+    }
+  }
+`;

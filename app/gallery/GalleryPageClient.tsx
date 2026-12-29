@@ -1,0 +1,206 @@
+"use client";
+
+import React, { useState, useEffect } from 'react';
+import { ImageWithFallback } from '@/components/figma/ImageWithFallback';
+import { Maximize2, X, ChevronLeft, ChevronRight } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
+import { GalleryNode } from '@/lib/actions/site/galleryAction';
+import { normalizeImageUrl } from '@/lib/utils/url';
+
+interface GalleryPageClientProps {
+    initialGalleries: GalleryNode[];
+    pageTitle: string | null;
+    pageDescription: string | null;
+}
+
+export function GalleryPageClient({ initialGalleries, pageTitle, pageDescription }: GalleryPageClientProps) {
+    const [selectedGallery, setSelectedGallery] = useState<any>(null);
+    const [currentImageIndex, setCurrentImageIndex] = useState(0);
+    const [activeTab, setActiveTab] = useState('الكل');
+
+    // Extract categories dynamically from galleries
+    const categories = ['الكل', ...Array.from(new Set(initialGalleries.flatMap(gallery =>
+        gallery.categories?.nodes.map(cat => cat.name) || []
+    )))];
+
+    const mappedGalleries = initialGalleries.map((gallery, index) => {
+        const firstGalleryImage = gallery.galleryOptions?.gallery?.nodes?.[0];
+        const thumbnailUrl = gallery.featuredImage?.node.sourceUrl
+            || firstGalleryImage?.sourceUrl
+            || '';
+        const thumbnailAlt = gallery.featuredImage?.node.altText
+            || firstGalleryImage?.altText
+            || gallery.title;
+        return ({
+        id: index + 1,
+        src: normalizeImageUrl(thumbnailUrl),
+        alt: thumbnailAlt,
+        category: gallery.categories?.nodes[0]?.name || 'عام',
+        title: gallery.title,
+        images: gallery.galleryOptions?.gallery?.nodes?.map(node => ({
+            src: normalizeImageUrl(node.sourceUrl),
+            alt: node.altText || gallery.title
+        })) || []
+    });});
+
+    const filteredImages = activeTab === 'الكل'
+        ? mappedGalleries
+        : mappedGalleries.filter(img => img.category === activeTab);
+
+    const openLightbox = (gallery: any) => {
+        setSelectedGallery(gallery);
+        setCurrentImageIndex(0);
+    };
+
+    const nextImage = (e?: React.MouseEvent) => {
+        e?.stopPropagation();
+        if (!selectedGallery || selectedGallery.images.length === 0) return;
+        setCurrentImageIndex((prev) => (prev + 1) % selectedGallery.images.length);
+    };
+
+    const prevImage = (e?: React.MouseEvent) => {
+        e?.stopPropagation();
+        if (!selectedGallery || selectedGallery.images.length === 0) return;
+        setCurrentImageIndex((prev) => (prev - 1 + selectedGallery.images.length) % selectedGallery.images.length);
+    };
+
+    // Keyboard navigation
+    useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (!selectedGallery) return;
+            if (e.key === 'ArrowRight') nextImage();
+            if (e.key === 'ArrowLeft') prevImage();
+            if (e.key === 'Escape') setSelectedGallery(null);
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [selectedGallery]);
+
+    return (
+        <div className="pb-16 md:pb-20">
+
+            <div className="page-masthead">
+                <div className="container max-w-2xl mx-auto px-4 md:px-6 relative z-10 ">
+                    {pageTitle && <h1 className="text-3xl md:text-4xl font-bold leading-tight mb-4 text-primary">{pageTitle}</h1>}
+                    {pageDescription && <p className="text-x2 max-w-2xl mx-auto leading-relaxed text-primary">{pageDescription}</p>}
+                </div>
+            </div>
+
+            <div className="container max-w-7xl mx-auto px-4 md:px-6">
+                {/* Filter Tabs */}
+                <div className="flex flex-wrap gap-2 mb-10">
+                    {categories.map(tab => (
+                        <button
+                            key={tab}
+                            onClick={() => setActiveTab(tab)}
+                            className={`px-6 py-2.5 rounded-lg text-sm font-bold transition-all ${activeTab === tab
+                                ? 'bg-club-purple text-white shadow-lg'
+                                : 'bg-white text-muted-foreground border border-border hover:border-club-purple'
+                                }`}
+                        >
+                            {tab}
+                        </button>
+                    ))}
+                </div>
+
+                {/* Uniform Grid */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {filteredImages.map((img) => (
+                        <motion.div
+                            layout
+                            key={img.id}
+                            className="relative group cursor-pointer rounded-2xl overflow-hidden shadow-sm aspect-square"
+                            onClick={() => openLightbox(img)}
+                        >
+                            <ImageWithFallback
+                                src={img.src}
+                                alt={img.alt}
+                                className="w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-500"
+                            />
+                            <div className="absolute inset-0 bg-primary/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-4">
+                                <div className="w-12 h-12 bg-white/20 backdrop-blur-md rounded-full flex items-center justify-center text-white">
+                                    <Maximize2 size={24} />
+                                </div>
+                                <div className="text-white text-center px-4">
+                                    <p className="font-bold text-lg leading-tight">{img.title}</p>
+                                    <span className="text-sm opacity-80">{img.category}</span>
+                                </div>
+                            </div>
+                        </motion.div>
+                    ))}
+                </div>
+            </div>
+
+            {/* Lightbox */}
+            <AnimatePresence mode="wait">
+                {selectedGallery && (
+                    <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        className="fixed inset-0 z-50 bg-primary/95 backdrop-blur-sm flex items-center justify-center p-1"
+                        onClick={() => setSelectedGallery(null)}
+                    >
+                        {/* Close button */}
+                        <button
+                            className="absolute top-8 right-8 text-white p-2 hover:bg-white/10 rounded-full transition-all z-20"
+                            onClick={() => setSelectedGallery(null)}
+                        >
+                            <X size={32} />
+                        </button>
+
+                        {/* Navigation Arrows */}
+                        {selectedGallery.images.length > 1 && (
+                            <>
+                                <button
+                                    className="absolute left-4 md:left-8 text-white p-3 hover:bg-white/10 rounded-full transition-all z-20"
+                                    onClick={prevImage}
+                                >
+                                    <ChevronLeft size={48} />
+                                </button>
+                                <button
+                                    className="absolute right-4 md:right-8 text-white p-3 hover:bg-white/10 rounded-full transition-all z-20"
+                                    onClick={nextImage}
+                                >
+                                    <ChevronRight size={48} />
+                                </button>
+                            </>
+                        )}
+
+                        <motion.div
+                            key={currentImageIndex}
+                            initial={{ opacity: 0, scale: 0.9 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={{ opacity: 0, scale: 0.9 }}
+                            transition={{ duration: 0.3 }}
+                            className="max-w-5xl w-full h-full flex flex-col items-center justify-center relative p-4"
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            <div className="relative w-full h-[65vh] max-h-[65vh] flex items-center justify-center overflow-hidden">
+                                <ImageWithFallback
+                                    src={selectedGallery.images[currentImageIndex]?.src || selectedGallery.src}
+                                    alt={selectedGallery.images[currentImageIndex]?.alt || selectedGallery.title}
+                                    className="max-w-full max-h-full w-auto h-auto object-contain rounded-2xl shadow-2xl"
+                                />
+                            </div>
+
+                            <div className="mt-8 text-white text-center w-full max-w-2xl bg-black/40 backdrop-blur-md p-6 rounded-2xl border border-white/10">
+                                <h3 className="text-2xl font-bold mb-2">{selectedGallery.title}</h3>
+                                <div className="flex items-center justify-center gap-4 text-white/60">
+                                    <span className="bg-club-blue text-primary px-3 py-1 rounded-lg text-sm font-bold">
+                                        {selectedGallery.category}
+                                    </span>
+                                    {selectedGallery.images.length > 1 && (
+                                        <span className="text-sm">
+                                            {currentImageIndex + 1} / {selectedGallery.images.length}
+                                        </span>
+                                    )}
+                                </div>
+                            </div>
+                        </motion.div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+        </div>
+    );
+}
