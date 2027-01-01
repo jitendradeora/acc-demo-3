@@ -10,6 +10,7 @@ import { GoogleAnalytics } from "@next/third-parties/google";
 import { fetchLogoData } from "@/lib/actions/site/logoAction";
 import { normalizeImageUrl } from "@/lib/utils/url";
 import { fetchHeaderMenu } from "@/lib/actions/site/headerMenuAction";
+import { fetchNavHighlights, type NavHighlights } from "@/lib/actions/site/navHighlightsAction";
 import { fetchFooterSettings } from "@/lib/actions/site/footerAction";
 
 export const metadata: Metadata = {
@@ -26,13 +27,15 @@ export default async function RootLayout({
   let logoUrl: string | undefined;
   let siteName: string | undefined;
   let navLinks: { title: string; path: string; children?: any[] }[] | undefined;
+  let navHighlights: NavHighlights | undefined;
   let footerData: Awaited<ReturnType<typeof fetchFooterSettings>> = null;
 
   try {
-    const [logoData, menuData, footerResult] = await Promise.all([
+    const [logoData, menuData, footerResult, highlights] = await Promise.all([
       fetchLogoData(),
       fetchHeaderMenu(),
       fetchFooterSettings(),
+      fetchNavHighlights(),
     ]);
 
     if (logoData?.siteLogoUrl) {
@@ -45,6 +48,7 @@ export default async function RootLayout({
       navLinks = menuData;
     }
     footerData = footerResult;
+    navHighlights = highlights;
   } catch (error) {
     console.error("Error loading layout data:", error);
   }
@@ -120,6 +124,7 @@ export default async function RootLayout({
           logoUrl={logoUrl}
           siteName={siteName}
           navLinks={navLinks}
+          navHighlights={navHighlights}
           socialLinks={footerData?.socialLinks}
           hasNewsletter={Boolean(footerData?.newsletter?.title && footerData?.newsletter?.formid)}
         />

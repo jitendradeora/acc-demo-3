@@ -7,6 +7,7 @@ import {
     GET_ALL_CATEGORIES,
     GET_NEWS_PAGE_OPTIONS,
     GET_SEARCH_RESULTS,
+    GET_STICKY_FLAGS,
 } from "@/lib/queries/site/newsQueries";
 
 /* ─── Types ───────────────────────────────────────────────── */
@@ -116,6 +117,25 @@ export const fetchNewsCategories = cache(async (): Promise<NewsCategory[]> => {
         return data?.categories?.nodes ?? [];
     } catch (error) {
         console.error("[fetchNewsCategories] Error fetching categories:", error);
+        return [];
+    }
+});
+
+/**
+ * Stories the editors marked "Stick to the top of the blog" in WordPress.
+ */
+export const fetchFeaturedPosts = cache(async (): Promise<NewsPost[]> => {
+    try {
+        const { data } = await client.query<{
+            posts: { nodes: (NewsPost & { isSticky: boolean })[] };
+        }>({
+            query: GET_STICKY_FLAGS,
+            fetchPolicy: "network-only",
+        });
+
+        return (data?.posts?.nodes ?? []).filter((post) => post.isSticky);
+    } catch (error) {
+        console.error("[fetchFeaturedPosts] Error fetching featured posts:", error);
         return [];
     }
 });

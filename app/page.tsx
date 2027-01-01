@@ -7,7 +7,7 @@ export const revalidate = 3600;
 import { ArrowLeft } from "lucide-react";
 import { SectionTitle } from "@/components/SectionTitle";
 import { ImageWithFallback } from "@/components/figma/ImageWithFallback";
-import { EventCard, MostReadItem, NewsCard } from "@/components/Cards";
+import { EventCard, MostReadItem, NewsCard, OverlayCard } from "@/components/Cards";
 import { VideoModal } from "@/components/HomeClient";
 import { getMetadataImages, stripHtml, SITE_ORIGIN } from "@/lib/utils/seo";
 import { normalizeImageUrl } from "@/lib/utils/url";
@@ -22,6 +22,13 @@ import {
   type HomePageSection,
 } from "@/lib/actions/site/homePageAction";
 import { fetchOpinionPosts, type OpinionPost } from "@/lib/actions/site/opinionsAction";
+import {
+  fetchFeaturedPosts,
+  fetchNewsCategories,
+  fetchNewsPosts,
+  type NewsCategory,
+  type NewsPost,
+} from "@/lib/actions/site/newsAction";
 import { MOST_READ } from "@/lib/data/mostRead";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -382,7 +389,11 @@ function toStory(id: number, post: StorySource) {
         day: "numeric",
       })
       : "",
-    excerpt: post.excerpt?.replace(/<[^>]*>/g, "") || "",
+    excerpt:
+      post.excerpt
+        ?.replace(/<[^>]*>/g, "")
+        .replace(/\s*\[&hellip;\]/g, "…")
+        .replace(/&nbsp;/g, " ") || "",
   };
 }
 
@@ -458,26 +469,134 @@ function NewsBlock({ data, posts }: { data: NewsSection; posts: PostNode[] }) {
   );
 }
 
-/* Four tall cards from المقالات, separated by thin rules. */
-function OpinionsBlock({ posts }: { posts: OpinionPost[] }) {
-  if (posts.length === 0) return null;
+type Story = ReturnType<typeof toStory>;
+
+const newsToStory = (post: NewsPost) => toStory(post.databaseId, post);
+
+const opinionToStory = (post: OpinionPost): Story => ({
+  ...toStory(post.databaseId, { ...post, categories: post.opinioncategories ?? null }),
+  categorySlug: "opinion",
+});
+
+/* Featured: four tall cards over a row of six small ones. */
+function FeaturedBlock({ stories }: { stories: Story[] }) {
+  if (stories.length === 0) return null;
 
   return (
-    <section className="container max-w-7xl mx-auto px-4 md:px-6 pb-14 md:pb-18">
-      <SectionTitle title="المقالات" />
+    <section className="container max-w-7xl mx-auto px-4 md:px-6 pb-10 md:pb-12">
+      <SectionTitle title="قصص مميزة" />
       <div className="divided-grid grid-cols-2 lg:grid-cols-4 max-lg:[--gap-x:1.5rem]">
-        {posts.map((post) => (
-          <div key={post.databaseId}>
-            <NewsCard
-              news={{
-                ...toStory(post.databaseId, { ...post, categories: post.opinioncategories ?? null }),
-                categorySlug: "opinion",
-              }}
-              variant="portrait"
-            />
+        {stories.slice(0, 4).map((story) => (
+          <div key={story.id}>
+            <NewsCard news={story} variant="portrait" />
           </div>
         ))}
       </div>
+      {stories.length > 4 && (
+        <div className="mt-8 border-t border-border pt-8">
+          <div className="divided-grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 [--gap-x:1.5rem] [--gap-y:2rem]">
+            {stories.slice(4, 10).map((story) => (
+              <div key={story.id}>
+                <NewsCard news={story} variant="compact" />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function QuickLinks({ categories }: { categories: NewsCategory[] }) {
+  if (categories.length === 0) return null;
+
+  return (
+    <nav aria-label="روابط سريعة" className="container max-w-7xl mx-auto px-4 md:px-6 pb-10 md:pb-12">
+      <ul className="flex flex-wrap items-center gap-2.5">
+        <li className="me-2 font-bold text-club-purple">روابط سريعة:</li>
+        {categories.map((category) => (
+          <li key={category.databaseId}>
+            <Link
+              href={`/category/${category.slug}`}
+              className="block rounded-lg bg-secondary px-4 py-1.5 font-medium transition-colors hover:bg-club-purple hover:text-white"
+            >
+              {category.name}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+/* Articles: a framed panel with one wide story over three photo cards. */
+function OpinionsBlock({ stories }: { stories: Story[] }) {
+  if (stories.length === 0) return null;
+  const [lead, ...rest] = stories;
+
+  return (
+    <section className="container max-w-7xl mx-auto px-4 md:px-6 pb-14 md:pb-18">
+      <div className="rounded-lg border-2 border-primary p-5 md:p-8">
+        <div className="flex justify-between items-baseline gap-6 mb-6 [&>div]:mb-0">
+          <SectionTitle title="المقالات" />
+          <ViewAllLink button={{ title: "عرض الكل", url: "/opinions", target: "" }} />
+        </div>
+        <NewsCard news={lead} variant="wide" />
+        {rest.length > 0 && (
+          <div className="mt-6 md:mt-8 border-t border-border pt-6 md:pt-8 grid grid-cols-1 md:grid-cols-3 gap-5 xl:gap-6">
+            {rest.map((story) => (
+              <OverlayCard key={story.id} news={story} />
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/* What to read: one large article beside a two-by-two grid. */
+function WhatToReadBlock({ stories }: { stories: Story[] }) {
+  if (stories.length === 0) return null;
+  const [lead, ...rest] = stories;
+
+  return (
+    <section className="container max-w-7xl mx-auto px-4 md:px-6 pb-14 md:pb-18">
+      <SectionTitle title="ماذا تقرأ؟" />
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-10 gap-y-8">
+        <div className="flex flex-col">
+          <NewsCard news={lead} variant="feature" />
+        </div>
+        <div className="divided-grid grid-cols-2 [--gap-x:2rem] [--gap-y:2.5rem]">
+          {rest.map((story) => (
+            <div key={story.id}>
+              <NewsCard news={story} variant="compact" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* More news: a compact two-column list. */
+function MoreNewsBlock({ stories }: { stories: Story[] }) {
+  if (stories.length === 0) return null;
+  const button = { title: "عرض الكل", url: "/news", target: "" };
+
+  return (
+    <section className="container max-w-7xl mx-auto px-4 md:px-6 pb-14 md:pb-18">
+      <div className="flex justify-between items-baseline gap-6 mb-6 [&>div]:mb-0">
+        <SectionTitle title="المزيد من الأخبار" />
+        <ViewAllLink button={button} />
+      </div>
+      <div className="divided-grid grid-cols-1 lg:grid-cols-2 [--gap-x:4rem] [--gap-y:2.5rem]">
+        {stories.map((story) => (
+          <div key={story.id}>
+            <NewsCard news={{ ...story, excerpt: "" }} variant="row" />
+          </div>
+        ))}
+      </div>
+      <ViewAllButton button={button} />
     </section>
   );
 }
@@ -525,14 +644,30 @@ function renderSection(section: HomePageSection, index: number, posts: PostNode[
 /* ─── Page Component ──────────────────────────────────────── */
 
 export default async function Home() {
-  const [data, opinions] = await Promise.all([
+  const [data, opinions, news, sticky, categories] = await Promise.all([
     fetchHomePageData(),
-    fetchOpinionPosts(4),
+    fetchOpinionPosts(9),
+    fetchNewsPosts(40),
+    fetchFeaturedPosts(),
+    fetchNewsCategories(),
   ]);
 
   const sections = data?.sections ?? [];
   const posts = data?.posts ?? [];
   const seo = data?.seoOptions;
+
+  // No story appears twice on the page. Featured takes the posts marked
+  // "Stick to the top" in WordPress first, then the newest ones left.
+  const used = new Set([...posts.map((p) => p.postId), ...MOST_READ.map((s) => s.id)]);
+  const takeNews = (pool: NewsPost[], count: number) => {
+    const picked = pool.filter((p) => !used.has(p.databaseId)).slice(0, count);
+    picked.forEach((p) => used.add(p.databaseId));
+    return picked;
+  };
+  const pinned = takeNews(sticky, 10);
+  const featured = [...pinned, ...takeNews(news.posts, 10 - pinned.length)].map(newsToStory);
+  const moreNews = takeNews(news.posts, 10).map(newsToStory);
+  const articles = opinions.posts.map(opinionToStory);
 
   const homeUrl = seo?.canonicalUrl || `${SITE_ORIGIN}/`;
 
@@ -577,7 +712,17 @@ export default async function Home() {
         <Fragment key={index}>
           {renderSection(section, index, posts)}
           {section.fieldGroupName === LEADING_SECTIONS[0] && (
-            <OpinionsBlock posts={opinions.posts} />
+            <>
+              <FeaturedBlock stories={featured} />
+              <QuickLinks categories={categories} />
+              <OpinionsBlock stories={articles.slice(0, 4)} />
+            </>
+          )}
+          {section.fieldGroupName === LEADING_SECTIONS[1] && (
+            <>
+              <WhatToReadBlock stories={articles.slice(4)} />
+              <MoreNewsBlock stories={moreNews} />
+            </>
           )}
         </Fragment>
       ))}

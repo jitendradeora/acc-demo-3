@@ -1,15 +1,17 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { ArrowRight, Calendar, ChevronLeft, User } from "lucide-react";
+import { ArrowRight, Calendar, ChevronLeft, Clock, User } from "lucide-react";
 
 import { ImageWithFallback } from "@/components/figma/ImageWithFallback";
 import { AuthorCard } from "@/components/AuthorCard";
+import { SaveButton, TrackRead } from "@/components/ReadingList";
 import { ShareButtons } from "@/components/ShareButtons";
 import { SEO } from "@/components/SEO";
 import { SidebarNewsletter } from "@/components/SidebarNewsletter";
 import { getMetadataImages, stripHtml, SITE_ORIGIN } from "@/lib/utils/seo";
 import { normalizeImageUrl } from "@/lib/utils/url";
+import { getReadingTime } from "@/lib/utils/reading-time";
 import { fetchOpinionById, fetchOpinionPosts, fetchOpinionPageOptions } from "@/lib/actions/site/opinionsAction";
 import { fetchFooterSettings } from "@/lib/actions/site/footerAction";
 
@@ -94,8 +96,17 @@ export default async function OpinionDetailPage({ params }: PageProps) {
             : rawImageUrl
         : undefined;
 
+    const readingItem = {
+        url: `/opinion/${id}`,
+        title: opinion.title,
+        image: rawImageUrl,
+        category: "المقالات",
+        date: formattedDate,
+    };
+
     return (
         <div className="pt-8 pb-20 z-0 relative">
+            <TrackRead story={readingItem} />
             <SEO
                 title={seo?.seoTitle || opinion.title || undefined}
                 description={seo?.metaDescription || undefined}
@@ -144,6 +155,11 @@ export default async function OpinionDetailPage({ params }: PageProps) {
                                     {opinion.author.node.name}
                                 </span>
                             )}
+                            <span className="text-muted-foreground text-sm flex items-center gap-2">
+                                <Clock size={14} />
+                                {getReadingTime(opinion.content || "")}
+                            </span>
+                            <SaveButton story={readingItem} labelled className="ms-auto" />
                         </div>
 
                         {/* Title */}

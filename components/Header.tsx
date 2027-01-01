@@ -1,12 +1,14 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 
-import { Menu, X, Globe, Search, Mail, TrendingUp } from 'lucide-react';
+import { Menu, X, Globe, Search, Mail, TrendingUp, ChevronDown, History } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { SocialIcon } from './Footer';
+import { NavPanel } from './NavPanel';
+import type { NavHighlights } from '@/lib/actions/site/navHighlightsAction';
 import fallbackLogoAsset from '@/assets/logo-dark.svg';
 
 // Next.js returns SVG static imports as a plain URL string — access it directly.
@@ -27,16 +29,19 @@ interface HeaderProps {
   logoUrl?: string;
   siteName?: string;
   navLinks?: NavLink[];
+  navHighlights?: NavHighlights;
   socialLinks?: { iconName: string; url: string }[];
   hasNewsletter?: boolean;
 }
 
-export const Header = ({ logoUrl, siteName, navLinks, socialLinks, hasNewsletter }: HeaderProps) => {
+export const Header = ({ logoUrl, siteName, navLinks, navHighlights, socialLinks, hasNewsletter }: HeaderProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [today, setToday] = useState('');
+  const [openMenu, setOpenMenu] = useState<string | null>(null);
+  const menuTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const router = useRouter();
   const pathname = usePathname();
 
@@ -55,6 +60,33 @@ export const Header = ({ logoUrl, siteName, navLinks, socialLinks, hasNewsletter
   }, []);
 
   // navLinks and social links come from props (fetched server-side from WordPress)
+
+  // A short delay keeps the drop-downs from flashing as the pointer passes by
+  const scheduleMenu = (path: string | null, delay: number) => {
+    clearTimeout(menuTimer.current);
+    menuTimer.current = setTimeout(() => setOpenMenu(path), delay);
+  };
+
+  useEffect(() => () => clearTimeout(menuTimer.current), []);
+
+  const closeMenu = () => {
+    clearTimeout(menuTimer.current);
+    setOpenMenu(null);
+  };
+
+  /** Drop-down content for a menu item: its WordPress sub-items and latest stories. */
+  const getPanel = (link: NavLink) => {
+    const highlights = navHighlights?.[link.path.replace(/\/$/, '')];
+    const children = link.children?.map(({ title, path }) => ({ title, url: path })) ?? [];
+    if (!highlights?.stories.length && children.length === 0) return null;
+    return {
+      stories: highlights?.stories ?? [],
+      links: children.length > 0 ? children : highlights?.links,
+    };
+  };
+
+  const openLink = navLinks?.find((link) => link.path === openMenu);
+  const openPanel = openLink ? getPanel(openLink) : null;
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -80,7 +112,11 @@ export const Header = ({ logoUrl, siteName, navLinks, socialLinks, hasNewsletter
   return (
     <>
       <header className={`on-purple sticky top-0 z-50 text-white transition-shadow duration-300 ${scrolled ? 'shadow-xl' : ''}`}>
-        <div className="bg-club-purple">
+        <div
+          className="relative bg-club-purple"
+          onMouseLeave={() => scheduleMenu(null, 200)}
+          onKeyDown={(e) => { if (e.key === 'Escape') closeMenu(); }}
+        >
           <div className="container max-w-7xl mx-auto px-4 md:px-6">
             {/* Mobile layout: Menu (right) | Logo (centered) | Search (left) */}
             <div className="grid grid-cols-3 items-center h-18 lg:hidden">
@@ -115,14 +151,37 @@ export const Header = ({ logoUrl, siteName, navLinks, socialLinks, hasNewsletter
               <nav className="flex grow items-center justify-between xl:justify-start xl:gap-0.5">
                 {navLinks && navLinks.map((link) => {
                   const active = isLinkActive(link.path);
+                  const hasPanel = getPanel(link) !== null;
+                  const expanded = openMenu === link.path;
                   return (
-                    <Link
+                    <div
                       key={link.path}
-                      href={link.path}
-                      className={`px-2 xl:px-3 py-2 rounded-lg whitespace-nowrap font-bold text-[0.9375rem] xl:text-base transition-colors ${active ? 'bg-primary text-white' : 'text-white hover:bg-white/15'}`}
+                      onMouseEnter={() => scheduleMenu(hasPanel ? link.path : null, expanded ? 0 : 150)}
+                      className={`flex items-center rounded-lg transition-colors ${active ? 'bg-primary text-white' : `text-white hover:bg-white/15 ${expanded ? 'bg-white/15' : ''}`}`}
                     >
-                      {link.title}
-                    </Link>
+                      <Link
+                        href={link.path}
+                        onClick={closeMenu}
+                        className={`px-2 xl:px-2.5 py-2 whitespace-nowrap font-bold text-[0.9375rem] xl:text-base ${hasPanel ? 'pe-0.5 xl:pe-0.5' : ''}`}
+                      >
+                        {link.title}
+                      </Link>
+                      {hasPanel && (
+                        <button
+                          type="button"
+                          aria-expanded={expanded}
+                          aria-controls="nav-panel"
+                          aria-label={`قائمة ${link.title}`}
+                          onClick={() => {
+                            clearTimeout(menuTimer.current);
+                            setOpenMenu(expanded ? null : link.path);
+                          }}
+                          className="cursor-pointer self-stretch rounded-lg ps-0.5 pe-1.5"
+                        >
+                          <ChevronDown size={15} strokeWidth={2.5} className={`transition-transform ${expanded ? 'rotate-180' : ''}`} />
+                        </button>
+                      )}
+                    </div>
                   );
                 })}
               </nav>
@@ -143,6 +202,11 @@ export const Header = ({ logoUrl, siteName, navLinks, socialLinks, hasNewsletter
               </button>
             </div>
           </div>
+          {openLink && openPanel && (
+            <div className="hidden lg:block" onClick={(e) => { if ((e.target as HTMLElement).closest('a')) closeMenu(); }}>
+              <NavPanel id="nav-panel" title={openLink.title} path={openLink.path} content={openPanel} />
+            </div>
+          )}
         </div>
         <div className="bg-club-blue text-primary">
           <div className="container max-w-7xl mx-auto px-4 md:px-6 flex h-9.5 items-center gap-6 text-sm">
@@ -162,7 +226,14 @@ export const Header = ({ logoUrl, siteName, navLinks, socialLinks, hasNewsletter
                 </React.Fragment>
               ))}
             </div>
-            <div className="hidden md:flex shrink-0 items-center gap-4">
+            <Link
+              href="/reading-history"
+              className="flex shrink-0 items-center gap-1.5 font-bold hover:underline underline-offset-4"
+            >
+              <History size={16} aria-hidden="true" />
+              سجل القراءة
+            </Link>
+            <div className="hidden md:flex shrink-0 items-center gap-4 border-s border-primary/25 ps-6">
               {socialLinks?.map((social) => (
                 <a
                   key={social.url}
@@ -232,6 +303,14 @@ export const Header = ({ logoUrl, siteName, navLinks, socialLinks, hasNewsletter
                       </Link>
                     );
                   })}
+                  <Link
+                    href="/reading-history"
+                    onClick={() => setIsOpen(false)}
+                    className="flex items-center gap-2.5 py-3.5 text-lg font-bold text-primary hover:text-club-purple"
+                  >
+                    <History size={20} className="text-club-purple" aria-hidden="true" />
+                    سجل القراءة ومحفوظاتي
+                  </Link>
                 </nav>
               </div>
 

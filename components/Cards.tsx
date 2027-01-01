@@ -5,6 +5,7 @@ import { Calendar, MapPin, ArrowLeft } from "lucide-react";
 import Link from "next/link";
 
 import { ImageWithFallback } from "./figma/ImageWithFallback";
+import { SaveButton } from "./ReadingList";
 
 export const EventCard = ({
   event,
@@ -58,7 +59,15 @@ export const EventCard = ({
   </article>
 );
 
-type NewsCardVariant = "default" | "lead" | "side" | "row" | "portrait";
+type NewsCardVariant =
+  | "default"
+  | "lead"
+  | "side"
+  | "row"
+  | "portrait"
+  | "compact"
+  | "feature"
+  | "wide";
 
 const newsCardStyles: Record<
   NewsCardVariant,
@@ -88,8 +97,28 @@ const newsCardStyles: Record<
   portrait: {
     image: "aspect-[5/6] mb-3",
     title: "text-lg xl:text-xl font-extrabold leading-relaxed xl:leading-[1.7]",
-    excerpt: "",
+    excerpt: "hidden",
   },
+  compact: {
+    image: "aspect-[4/3] mb-2.5",
+    title: "text-[0.9375rem] leading-7 line-clamp-4",
+    excerpt: "hidden",
+  },
+  feature: {
+    image: "aspect-[16/10] grow mb-3",
+    title: "text-2xl md:text-[1.75rem] font-extrabold leading-relaxed md:leading-[1.6]",
+    excerpt: "mt-2 line-clamp-3 text-[1.0625rem] leading-8",
+  },
+  wide: {
+    image: "aspect-[16/10] md:w-1/2 shrink-0",
+    title: "text-2xl lg:text-[2rem] font-extrabold leading-relaxed lg:leading-[1.6]",
+    excerpt: "mt-3 line-clamp-3 text-[1.0625rem] leading-8",
+  },
+};
+
+const newsCardLayouts: Partial<Record<NewsCardVariant, string>> = {
+  row: "items-start gap-4 xl:gap-6",
+  wide: "flex-col md:flex-row md:items-center gap-4 md:gap-8",
 };
 
 export const NewsCard = ({
@@ -102,13 +131,13 @@ export const NewsCard = ({
   // Build URL: /{categorySlug}/{id}
   const postUrl = `/${news.categorySlug || "uncategorized"}/${news.id}`;
   const styles = newsCardStyles[variant];
-  const imageGrows = variant === "lead" || variant === "side";
+  const imageGrows = variant === "lead" || variant === "side" || variant === "feature";
   // The default variant is a framed card; the others sit open in a layout.
   const isCard = variant === "default";
 
   return (
     <article
-      className={`group flex h-full ${variant === "row" ? "items-start gap-4 xl:gap-6" : "grow flex-col"} ${isCard ? "overflow-hidden rounded-2xl border border-border bg-white transition-colors hover:border-club-purple" : ""}`}
+      className={`group flex h-full ${newsCardLayouts[variant] ?? "grow flex-col"} ${isCard ? "overflow-hidden rounded-2xl border border-border bg-white transition-colors hover:border-club-purple" : ""}`}
     >
       <Link href={postUrl} className={`story-image relative ${styles.image}`}>
         <ImageWithFallback
@@ -123,19 +152,24 @@ export const NewsCard = ({
         )}
       </Link>
 
-      <div className={`flex min-w-0 flex-col ${imageGrows ? "" : "grow"} ${isCard ? "p-5" : ""}`}>
-        <div className="flex flex-wrap items-center gap-x-2.5 text-sm mb-1">
-          {isCard && <Calendar size={16} className="shrink-0 text-club-purple" />}
-          {!isCard && news.category && (
-            <Link href={postUrl} className="font-bold text-club-purple">
-              {news.category}
-            </Link>
-          )}
-          <span
-            className={`text-muted-foreground ${isCard ? "" : "border-s border-border ps-2.5 leading-4 first:border-0 first:ps-0"}`}
-          >
-            {news.date}
-          </span>
+      <div className={`flex min-w-0 flex-col ${imageGrows || variant === "wide" ? "" : "grow"} ${isCard ? "p-5" : ""}`}>
+        <div className="flex items-start gap-2 text-sm mb-1">
+          <div className="flex grow flex-wrap items-center gap-x-2.5">
+            {isCard && <Calendar size={16} className="shrink-0 text-club-purple" />}
+            {!isCard && news.category && (
+              <Link href={postUrl} className="font-bold text-club-purple">
+                {news.category}
+              </Link>
+            )}
+            <span
+              className={`text-muted-foreground ${isCard ? "" : "border-s border-border ps-2.5 leading-4 first:border-0 first:ps-0"}`}
+            >
+              {news.date}
+            </span>
+          </div>
+          <SaveButton
+            story={{ url: postUrl, title: news.title, image: news.image, category: news.category, date: news.date }}
+          />
         </div>
 
         <Link href={postUrl} className="block">
@@ -148,7 +182,7 @@ export const NewsCard = ({
           <div className="w-2/5 h-1 bg-primary mt-4" aria-hidden="true" />
         )}
 
-        {news.excerpt && variant !== "portrait" && (
+        {news.excerpt && (
           <p className={`text-muted-foreground ${styles.excerpt}`}>{news.excerpt}</p>
         )}
 
@@ -170,6 +204,27 @@ export const NewsCard = ({
     </article>
   );
 };
+
+/** Photo card with the headline over the image, on a dark fade. */
+export const OverlayCard = ({ news }: { news: any }) => (
+  <Link
+    href={`/${news.categorySlug || "uncategorized"}/${news.id}`}
+    className="group story-image relative flex aspect-[4/3] items-end"
+  >
+    <ImageWithFallback
+      src={news.image}
+      alt={news.title}
+      className="absolute inset-0 w-full h-full object-cover"
+    />
+    <span className="absolute inset-0 bg-linear-to-t from-primary via-primary/55 to-transparent" aria-hidden="true" />
+    <span className="relative block p-5 text-white">
+      <span className="block text-sm font-medium text-club-blue">{news.date}</span>
+      <h3 className="mt-1 text-lg font-bold leading-[1.75] line-clamp-3">
+        <span className="headline-link">{news.title}</span>
+      </h3>
+    </span>
+  </Link>
+);
 
 /** Numbered sidebar list, as in the reference's "Most Read" column. */
 export const MostReadItem = ({ news, rank }: { news: any; rank: number }) => {

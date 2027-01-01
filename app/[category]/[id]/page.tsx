@@ -19,10 +19,12 @@ import {
 } from "lucide-react";
 import { ImageWithFallback } from "@/components/figma/ImageWithFallback";
 import { AuthorCard } from "@/components/AuthorCard";
+import { SaveButton, TrackRead } from "@/components/ReadingList";
 import { ShareButtons } from "@/components/ShareButtons";
 import { SEO } from "@/components/SEO";
 import { getMetadataImages, stripHtml, SITE_ORIGIN } from "@/lib/utils/seo";
 import { normalizeImageUrl } from "@/lib/utils/url";
+import { getReadingTime } from "@/lib/utils/reading-time";
 import {
     fetchPostById,
     fetchRelatedPosts,
@@ -131,8 +133,17 @@ export default async function PostDetail({ params, searchParams }: PageProps) {
         ? (rawImageUrl.startsWith('/') ? `https://shjarabclub.ae${rawImageUrl}` : rawImageUrl)
         : undefined;
 
+    const readingItem = {
+        url: `/${category}/${id}`,
+        title: post.title,
+        image: rawImageUrl,
+        category: post.categories?.nodes?.[0]?.name,
+        date: formattedDate,
+    };
+
     return (
         <div className="pt-8 pb-20 z-0 relative">
+            <TrackRead story={readingItem} />
             <SEO
                 title={seo?.seoTitle || post.title || undefined}
                 description={seo?.metaDescription || undefined}
@@ -197,6 +208,11 @@ export default async function PostDetail({ params, searchParams }: PageProps) {
                                         {post.author.node.name}
                                     </span>
                                 )}
+                                <span className="text-muted-foreground text-sm flex items-center gap-2">
+                                    <Clock size={14} />
+                                    {getReadingTime(post.content || "")}
+                                </span>
+                                <SaveButton story={readingItem} labelled className="ms-auto" />
                             </div>
 
                             {/* Title */}

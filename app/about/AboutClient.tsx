@@ -14,6 +14,7 @@ import {
 } from "@/lib/actions/site/aboutPageAction";
 import * as LucideIcons from "lucide-react";
 import { normalizeImageUrl } from "@/lib/utils/url";
+
 export default function AboutClient({ data }: { data: AboutPageData }) {
   const sections = data.sections || [];
 

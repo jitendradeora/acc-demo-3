@@ -35,11 +35,8 @@ const retryLink = new RetryLink({
     },
 });
 
-const WP_BACKEND_URL =
-    process.env.WP_BACKEND_URL ?? "https://backend.shjarabclub.ae";
-
 const httpLink = new HttpLink({
-    uri: `${WP_BACKEND_URL}/graphql`,
+    uri: `${process.env.WP_BACKEND_URL}/graphql`,
     fetch: (uri, options) =>
         fetch(uri as string, {
             ...(options as RequestInit),

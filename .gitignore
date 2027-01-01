@@ -2,8 +2,6 @@
 
 # dependencies
 /node_modules
-/claude_outputs
-/Claude outputs
 /.pnp
 .pnp.*
 .yarn/*

@@ -102,3 +102,30 @@ export const GET_SEARCH_RESULTS = gql`
     }
   }
 `;
+
+/** Posts ticked "Stick to the top of the blog" in WordPress, among the latest 100 */
+export const GET_STICKY_FLAGS = gql`
+  query GetStickyFlags {
+    posts(first: 100, where: { orderby: [{ field: DATE, order: DESC }] }) {
+      nodes {
+        databaseId
+        title
+        date
+        excerpt
+        isSticky
+        categories {
+          nodes {
+            name
+            slug
+          }
+        }
+        featuredImage {
+          node {
+            altText
+            sourceUrl
+          }
+        }
+      }
+    }
+  }
+`;
