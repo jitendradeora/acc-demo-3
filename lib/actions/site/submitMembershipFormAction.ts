@@ -1,5 +1,7 @@
 'use server';
 
+import { WP_BACKEND_URL } from "@/lib/cms/backend-url";
+
 /**
  * Server action to submit membership registration form to Contact Form 7 REST API.
  * Handles extensive fields including file uploads natively through FormData.
@@ -19,13 +21,7 @@ export async function submitMembershipFormAction(
             };
         }
 
-        const wpApiUrl = process.env.WP_BACKEND_URL;
-        if (!wpApiUrl) {
-            return {
-                success: false,
-                message: 'حدث خطأ في إعداد الخادم. يرجى المحاولة لاحقاً.',
-            };
-        }
+        const wpApiUrl = WP_BACKEND_URL;
 
         const endpoint = `${wpApiUrl}/wp-json/contact-form-7/v1/contact-forms/${formId}/feedback`;
 

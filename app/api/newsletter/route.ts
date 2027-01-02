@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { WP_BACKEND_URL } from "@/lib/cms/backend-url";
 
 export async function POST(req: NextRequest) {
     try {
@@ -13,8 +14,8 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ success: false, message: 'الرجاء إدخال بريد إلكتروني صحيح' }, { status: 400 });
         }
 
-        const wpApiUrl = process.env.WP_BACKEND_URL;
-        if (!wpApiUrl || !formId) {
+        const wpApiUrl = WP_BACKEND_URL;
+        if (!formId) {
             return NextResponse.json({ success: false, message: 'حدث خطأ في إعداد الخادم. يرجى المحاولة لاحقاً.' }, { status: 500 });
         }
 

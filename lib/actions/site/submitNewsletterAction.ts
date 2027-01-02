@@ -1,5 +1,7 @@
 'use server';
 
+import { WP_BACKEND_URL } from "@/lib/cms/backend-url";
+
 /**
  * Server action to submit Newsletter subscription to Contact Form 7 REST API.
  */
@@ -27,14 +29,7 @@ export async function submitNewsletterAction(
             };
         }
 
-        const wpApiUrl = process.env.WP_BACKEND_URL;
-        if (!wpApiUrl) {
-            console.error('WP_BACKEND_URL is not set');
-            return {
-                success: false,
-                message: 'حدث خطأ في إعداد الخادم. يرجى المحاولة لاحقاً.',
-            };
-        }
+        const wpApiUrl = WP_BACKEND_URL;
 
         const endpoint = `${wpApiUrl}/wp-json/contact-form-7/v1/contact-forms/${formId}/feedback`;
 

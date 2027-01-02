@@ -3,6 +3,7 @@ import { ApolloClient, InMemoryCache, HttpLink } from "@apollo/client";
 import { RetryLink } from "@apollo/client/link/retry";
 import { sanitizeGraphQLPayload } from "@/lib/cms/sanitize-response";
 import { rewriteHtmlFragment } from "@/lib/cms/rewrite-html";
+import { WP_BACKEND_URL } from "@/lib/cms/backend-url";
 
 /**
  * Apollo Client configured for Next.js App Router with proper cache invalidation.
@@ -36,7 +37,7 @@ const retryLink = new RetryLink({
 });
 
 const httpLink = new HttpLink({
-    uri: `${process.env.WP_BACKEND_URL}/graphql`,
+    uri: `${WP_BACKEND_URL}/graphql`,
     fetch: (uri, options) =>
         fetch(uri as string, {
             ...(options as RequestInit),

@@ -1,8 +1,9 @@
 import { type NextRequest } from "next/server";
+import { WP_BACKEND_URL } from "@/lib/cms/backend-url";
 
 export const runtime = "nodejs";
 
-const BACKEND_ORIGIN = process.env.WP_BACKEND_URL ?? "https://backend.shjarabclub.ae";
+const BACKEND_ORIGIN = WP_BACKEND_URL;
 
 // Headers that must not be forwarded (hop-by-hop)
 const HOP_BY_HOP = new Set([

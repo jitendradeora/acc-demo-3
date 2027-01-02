@@ -1,5 +1,7 @@
 'use server';
 
+import { WP_BACKEND_URL } from "@/lib/cms/backend-url";
+
 /**
  * Server action to submit swimming subscription form to Contact Form 7 REST API.
  */
@@ -7,13 +9,7 @@ export async function submitSwimmingSubscriptionAction(
     formData: FormData
 ): Promise<{ success: boolean; message: string; invalidFields?: any[] }> {
     try {
-        const wpApiUrl = process.env.WP_BACKEND_URL;
-        if (!wpApiUrl) {
-            return {
-                success: false,
-                message: 'حدث خطأ في إعداد الخادم. يرجى المحاولة لاحقاً.',
-            };
-        }
+        const wpApiUrl = WP_BACKEND_URL;
 
         const formId = formData.get('formId') as string;
         if (!formId) {
